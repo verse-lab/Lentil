@@ -30,6 +30,7 @@ successor.
 | `Enabled a` | action `a` is enabled |
 | `𝒲ℱ a` | weak fairness for `a` |
 | `𝒮ℱ a` | strong fairness for `a` |
+| `𝒲ℱ (a ∨ ⌜ g ⌝ ∧ b)` | the argument of `Enabled`, `𝒲ℱ`, `𝒮ℱ` can be an *action formula*: actions `a` read as `⟨ a ⟩`, reading only the current and the next state |
 | `∀ x, p x` / `∃ x, p x` | temporal quantifiers |
 | `⋀ x ∈ xs, p x` / `⋁ x ∈ xs, p x` | big conjunction / disjunction |
 
@@ -146,6 +147,7 @@ differs from that.
 | `tsimp [lemmas] at hp` | `simp` on selected proof-mode predicates |
 | `tdsimp [defs] at *` | `dsimp` on selected proof-mode predicates |
 | `tunfold d1 d2 at hp ⊢` | unfold definitions inside selected predicates |
+| `tsimp_action_of_pred at hp ⊢` | remove `action_of_pred` (from action formulas) inside selected predicates |
 
 With no location the goal is targeted; `at *` covers every hypothesis and the goal.
 

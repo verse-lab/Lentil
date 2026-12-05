@@ -32,6 +32,31 @@ example (n : Nat) : [tlfml| 𝒮ℱ A n] = Lentil.strong_fairness (A n) := rfl
 
 -- `Enabled` is also available as an ordinary Lean identifier.
 example (Enabled : Nat → Nat) : Enabled 0 = Enabled 0 := rfl
+example (Enabled : Prop → Prop) (x y : Prop) (h : Enabled (x ∨ y)) : Enabled (x ∨ y) := h
+
+-- The argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ` is a formula: a term atom, or a formula in
+-- parentheses. The binary connectives that follow are outside of it.
+example (a b : action σ) : [tlfml| 𝒲ℱ a ∧ 𝒲ℱ b] = [tlfml| (𝒲ℱ a) ∧ (𝒲ℱ b)] := rfl
+example (a b : action σ) : [tlfml| 𝒲ℱ a ∧ 𝒲ℱ b] =
+    tl_and (weak_fairness a) (weak_fairness b) := rfl
+example (a : action σ) : [tlfml| Enabled a → 𝒮ℱ a ∨ p] =
+    tl_implies (tl_enabled a) (tl_or (strong_fairness a) p) := rfl
+example (n : Nat) : [tlfml| Enabled (A n) ∧ p] = [tlfml| (Enabled (A n)) ∧ p] := rfl
+example (a b : action σ) : [tlfml| 𝒲ℱ (a ∨ b) ∧ p] =
+    tl_and (weak_fairness (action_of_pred [tlfml| ⟨a⟩ ∨ ⟨b⟩])) p := rfl
+
+-- `Enabled hop · 1` keeps `hop · 1` as one term atom, with or without parentheses, so a rule
+-- for `Enabled $t:term` that a client adds still reads it (Veil reads `·` itself).
+section
+local macro_rules
+  | `([tlfml| Enabled $t:term ]) => do
+    match t with
+    | `(hop $_*) | `((hop $_*)) => `(Lentil.tl_enabled (fun _ _ => True))
+    | _ => Lean.Macro.throwUnsupported
+
+example : [tlfml| Enabled hop · 1 ∧ p] = [tlfml| Enabled (fun _ _ => True) ∧ p] := rfl
+example : [tlfml| Enabled (hop · 1) ∧ p] = [tlfml| Enabled (fun _ _ => True) ∧ p] := rfl
+end
 
 -- Quantifiers scope over the whole following formula, matching Lean's binders.
 example : [tlfml| ∀ n : Nat, P n ∧ q] = [tlfml| ∀ n : Nat, ((P n) ∧ q)] := rfl

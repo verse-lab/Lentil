@@ -40,4 +40,8 @@ register_simp_attr tldual
 /-- Marking the theorems that are used for normalizing sequents. -/
 register_simp_attr tlnormsimp
 
+/-- Marking the theorems that eliminate `action_of_pred`. They turn `⟨action_of_pred p⟩`
+back into `p`, and distribute `Enabled (action_of_pred p)` over `∨`, `∃` and guards. -/
+register_simp_attr action_of_pred_simp
+
 initialize registerTraceClass `lentil.debug

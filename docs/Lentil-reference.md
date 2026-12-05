@@ -20,6 +20,7 @@ import Lentil
   - [Formula notation](#formula-notation)
     - [The underlying types](#the-underlying-types)
     - [Writing formulas](#writing-formulas)
+    - [Action formulas](#action-formulas)
   - [Term-level notation](#term-level-notation)
   - [Parser precedence rules](#parser-precedence-rules)
   - [Proof-mode mental model](#proof-mode-mental-model)
@@ -65,6 +66,7 @@ import Lentil
     - [`tsimp`](#tsimp)
     - [`tdsimp`](#tdsimp)
     - [`tunfold`](#tunfold)
+    - [`tsimp_action_of_pred`](#tsimp_action_of_pred)
   - [Temporal/modal automation](#temporalmodal-automation)
     - [`tmonotone`](#tmonotone)
     - [`ttoggle_goal_under_always`](#ttoggle_goal_under_always)
@@ -136,7 +138,7 @@ Formula forms:
 | `□ p` | `Lentil.always p` | Always. |
 | `◇ p` | `Lentil.eventually p` | Eventually. |
 | `◯ p` | `Lentil.later p` | Next/later. |
-| `Enabled a` | `Lentil.tl_enabled a` | Enabled action. |
+| `Enabled a` | `Lentil.tl_enabled a` | Enabled action. The argument can be an action formula, see [Action formulas](#action-formulas). |
 | `p → q` | `Lentil.tl_implies p q` | Temporal implication. |
 | `p ↔ q` | `Lentil.tl_iff p q` | Temporal biconditional. |
 | `p ∧ q` | `Lentil.tl_and p q` | Conjunction. |
@@ -144,8 +146,8 @@ Formula forms:
 | `p 𝑈 q` | `Lentil.tl_until p q` | Until. |
 | `p ↝ q` | `Lentil.leads_to p q` | Leads-to, defined as `□ (p → ◇ q)`. |
 | `p ⇒ q` | `Lentil.always_implies p q` | Always-implies, defined as `□ (p → q)`. |
-| `𝒲ℱ a` | `Lentil.weak_fairness a` | Weak fairness for action `a`. |
-| `𝒮ℱ a` | `Lentil.strong_fairness a` | Strong fairness for action `a`. |
+| `𝒲ℱ a` | `Lentil.weak_fairness a` | Weak fairness for action `a`, or for an action formula. |
+| `𝒮ℱ a` | `Lentil.strong_fairness a` | Strong fairness for action `a`, or for an action formula. |
 | `∀ x, p x` | `Lentil.tl_forall (fun x => p x)` | Temporal universal quantifier. |
 | `∃ x, p x` | `Lentil.tl_exists (fun x => p x)` | Temporal existential quantifier. |
 | `⋀ x ∈ xs, p x` | `Lentil.tl_bigwedge (fun x => p x) xs` | Big conjunction over a `Foldable`. |
@@ -178,6 +180,58 @@ Big operators use binder identifiers:
 [tlfml| ⋁ i ∈ xs, P i]
 ```
 
+### Action formulas
+
+The argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ` is an action. It can be written as a
+formula that reads only the current and the next state, an *action formula*:
+
+```lean
+[tlfml| 𝒲ℱ (a ∨ b)]               -- fairness for the group of `a` and `b`
+[tlfml| Enabled (⌜ g ⌝ ∧ a)]      -- `a` is enabled and `g` holds
+[tlfml| 𝒲ℱ (⟨ a ⟩ ∧ ◯ ⌜ h ⌝)]     -- a step of `a` that ends in a state satisfying `h`
+[tlfml| 𝒲ℱ (∃ n, c n)]            -- some `c n` for any `n`
+```
+
+- A term atom of type `action σ` in an action formula is read as `⟨ · ⟩`, so
+  `𝒲ℱ (a ∨ b)` is `𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)`. A term atom of type `pred σ` stays a
+  formula.
+- An action formula `f` stands for the action `Lentil.action_of_pred f`, which
+  evaluates `f` at the start of the execution `s, s', s', …`.
+- `f` must read at most the current and the next state. This is checked with the
+  `HasFiniteWindow` instances of [`tfinite_window`](#tfinite_window), so
+  `◯ ◯ ⌜ g ⌝` (three states) and `◇ ⟨ a ⟩` (the whole future) are rejected. A
+  formula given as a variable or a definition of type `pred σ` has no such
+  instance either, nor do `⋀` and `⋁`: write `∃ x ∈ xs, A x` for a group of
+  actions indexed by a list.
+- A single action keeps its plain reading: `𝒲ℱ a` is `weak_fairness a`, with no
+  `action_of_pred`. A single formula `p : pred σ` becomes `action_of_pred p`.
+- An action formula with structure is printed without `action_of_pred`:
+  `𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)`. The printed form reads back as the same term.
+
+Rules such as `wf1_original` may produce obligations that mention
+`⟨ action_of_pred f ⟩` and `Enabled (action_of_pred f)`. In proof mode,
+[`tsimp_action_of_pred`](#tsimp_action_of_pred) removes `action_of_pred` from them:
+
+- `⟨ action_of_pred (⟨ a ⟩ ∨ ⟨ b ⟩) ⟩` becomes `⟨ a ⟩ ∨ ⟨ b ⟩`. The same works
+  for each connective, `⌜ g ⌝`, `⌞ P ⌟`, `◯ ⌜ g ⌝` and `Enabled a`.
+- `Enabled (action_of_pred (⌜ g ⌝ ∧ (⟨ a ⟩ ∨ ⟨ b ⟩)))` becomes
+  `⌜ g ⌝ ∧ (Enabled a ∨ Enabled b)`. `Enabled` is distributed over `∨`, `∃` and
+  a leading guard `⌜ g ⌝ ∧` or `⌞ P ⌟ ∧`.
+- Any other formula that reads at most two states, such as
+  `◯ (⌜ g ⌝ ∧ ⌜ h ⌝)`, is also turned back.
+
+```lean
+tapply wf1_original
+tsplit_ands
+all_goals tsimp_action_of_pred
+```
+
+Outside proof mode, use the simp set `action_of_pred_simp` for the first two
+kinds. It also distributes `Lentil.enabled (action_of_pred f) s` on a single
+state. For the third kind, use `simp (disch := decide) only [action_pred_action_of_pred]`.
+That theorem holds for any formula that reads at most two states, and `decide`
+checks the width.
+
 ## Term-level notation
 
 These notations produce Lean terms:
@@ -206,6 +260,10 @@ Facts pinned by `LentilTest/Notation.lean`:
 - Lean applications are accepted as formula atoms: `P n ∧ q` parses as `(P n) ∧ q`.
 - `Enabled A n ∧ p` parses as `(Enabled (A n)) ∧ p`.
 - `𝒲ℱ A n ∧ p` parses as `(𝒲ℱ (A n)) ∧ p`, and likewise for `𝒮ℱ`.
+- The argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ` is a term atom or a formula without
+  binary connectives, so write an action formula in parentheses:
+  `𝒲ℱ (a ∨ b) ∧ p`. A term atom in parentheses is still a term:
+  `Enabled (hop · 1)` is `Enabled (fun x => hop x 1)`.
 - `∀` and `∃` scope over the whole following formula.
 - Unary temporal operators bind more tightly than `𝑈`.
 - `𝑈` binds more tightly than `∧` and `∨`.
@@ -788,6 +846,17 @@ tunfold def1 def2 at hp ⊢
 ```
 
 Unfolds definitions inside selected proof-mode predicates.
+
+### `tsimp_action_of_pred`
+
+```lean
+tsimp_action_of_pred
+tsimp_action_of_pred at hp ⊢
+```
+
+Removes `action_of_pred` from selected proof-mode predicates. For examples, see
+[Action formulas](#action-formulas). For implementation details, see
+[`Lentil/Rules/ActionFormula.lean`](../Lentil/Rules/ActionFormula.lean).
 
 ## Temporal/modal automation
 
