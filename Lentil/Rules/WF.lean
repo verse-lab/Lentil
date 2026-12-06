@@ -96,6 +96,12 @@ theorem wf1_original {p q : pred σ} (next a : action σ) :
   · tapply hnext
   · tapply hfair
 
+theorem wf1_original' {p q : pred σ} (next a : action σ) :
+  ((p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)) ∧
+   ((p ∧ ⟨next⟩ ∧ ⟨a⟩ ⇒ ◯ q)) ∧
+   ((p ⇒ Enabled a))) |-tl- (□ ⟨next⟩ → 𝒲ℱ a → p ↝ q) := by
+  rw [← Lentil.and_imp] ; exact wf1_original next a
+
 end wf
 
 end Lentil

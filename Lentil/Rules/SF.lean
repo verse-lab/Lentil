@@ -91,6 +91,12 @@ theorem sf1_original {p q : pred σ} (next a : action σ) :
   · tapply hnext
   · tapply hfair
 
+theorem sf1_original' {p q : pred σ} (next a : action σ) :
+  ((p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)) ∧
+   ((p ∧ ⟨next⟩ ∧ ⟨a⟩ ⇒ ◯ q)) ∧
+   ((□ p ⇒ ◇ Enabled a))) |-tl- (□ ⟨next⟩ → 𝒮ℱ a → p ↝ q) := by
+  rw [← Lentil.and_imp] ; exact sf1_original next a
+
 end sf
 
 end Lentil

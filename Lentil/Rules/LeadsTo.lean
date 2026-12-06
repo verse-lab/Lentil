@@ -27,14 +27,22 @@ theorem leads_to_or_lhs {p q r : pred σ} :
     ((p ↝ r) ∧ (q ↝ r)) =tl= ((p ∨ q) ↝ r) := by
   unfold leads_to ; rw [← always_and, or_in_imp_lhs]
 
--- FIXME: any chance to make the following two lemmas more general
-theorem leads_to_exists (Γ q : pred σ) (p : α → pred σ) :
-  (∀ (x : α), (Γ) |-tl- ((p x) ↝ q)) ↔ (Γ) |-tl- ((tl_exists p) ↝ q) := by
-  tunfold_simp ; aesop
+theorem leads_to_or_lhs' {p q r : pred σ} :
+  |-tl- ((p ↝ r) → (q ↝ r) → ((p ∨ q) ↝ r)) := by
+  rw [← leads_to_or_lhs] ; exact and_intro
 
-theorem leads_to_pure_pred_and (Γ p q : pred σ) (φ : Prop) :
-  (φ → (Γ) |-tl- (p ↝ q)) ↔ (Γ) |-tl- (⌞ φ ⌟ ∧ p ↝ q) := by
-  tunfold_simp ; aesop
+/-- The `∃` counterpart of `leads_to_or_lhs`. -/
+theorem leads_to_exists_lhs {α : Sort v} {p : α → pred σ} {q : pred σ} :
+    (∀ x, p x ↝ q) =tl= ((∃ x, p x) ↝ q) := by
+  funext e i ; tunfold_simp ; aesop
+
+theorem leads_to_exists_lhs' {α : Sort v} {p : α → pred σ} {q : pred σ} :
+  |-tl- ((∀ x, p x ↝ q) → ((∃ x, p x) ↝ q)) := by
+  rw [leads_to_exists_lhs, impl_intro]
+
+theorem leads_to_pure_and_lhs {φ : Prop} {p q : pred σ} :
+    (⌞ φ ⌟ → (p ↝ q)) =tl= ((⌞ φ ⌟ ∧ p) ↝ q) := by
+  rw [pure_implies_to_forall, pure_and_to_exists, leads_to_exists_lhs]
 
 @[tl_derive]
 theorem leads_to_conseq {p p' q q' : pred σ} :
@@ -51,6 +59,23 @@ theorem leads_to_trans {p q r : pred σ} :
   rcases h2 (k + k1) (by simpa [Nat.add_assoc] using hq) with ⟨k2, hr⟩
   exists k1 + k2
   simpa [Nat.add_assoc] using hr
+
+theorem leads_to_of_always_implies {p q : pred σ} :
+  |-tl- ((p ⇒ q) → (p ↝ q)) := by
+  tunfold_simp ; intro e i h k hp
+  exact ⟨0, by simpa using h k hp⟩
+
+theorem leads_to_conseq_lhs {p p' q : pred σ} :
+  |-tl- ((p' ⇒ p) → (p ↝ q) → (p' ↝ q)) := by
+  tnormalize ; tstart himp hlt
+  thave h := leads_to_of_always_implies himp
+  tapply leads_to_trans h hlt
+
+theorem leads_to_conseq_rhs {p q q' : pred σ} :
+  |-tl- ((q ⇒ q') → (p ↝ q) → (p ↝ q')) := by
+  tnormalize ; tstart himp hlt
+  thave h := leads_to_of_always_implies himp
+  tapply leads_to_trans hlt h
 
 theorem leads_to_combine {Γ Γ' p1 q1 p2 q2 : pred σ}
   (h1 : (□ Γ ∧ Γ') |-tl- (p1 ↝ q1))

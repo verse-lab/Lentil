@@ -75,6 +75,8 @@ import Lentil
   - [Finite-window tactic](#finite-window-tactic)
     - [`tfinite_window`](#tfinite_window)
   - [Helpers outside proof mode](#helpers-outside-proof-mode)
+  - [Leads-to rules](#leads-to-rules)
+    - [Leads-to from fairness](#leads-to-from-fairness)
   - [Common proof recipes](#common-proof-recipes)
     - [Prove from an assumption](#prove-from-an-assumption)
     - [Prove a conjunction](#prove-a-conjunction)
@@ -223,10 +225,15 @@ Rules such as `wf1_original` may produce obligations that mention
   `◯ (⌜ g ⌝ ∧ ⌜ h ⌝)`, is also turned back.
 
 ```lean
-tapply wf1_original
+trevert hnext hfair    -- hfair : 𝒲ℱ (a ∨ b)
+tapply wf1_original'
 tsplit_ands
 all_goals tsimp_action_of_pred
 ```
+
+`wf1_original'` is `wf1_original` with a curried conclusion.
+`sf1_original'` is the same for `sf1_original`.
+See [Leads-to from fairness](#leads-to-from-fairness).
 
 Outside proof mode, use the simp set `action_of_pred_simp` for the first two
 kinds. It also distributes `Lentil.enabled (action_of_pred f) s` on a single
@@ -998,6 +1005,49 @@ take over.
 | `tunfold_simp` | as `tunfold_defs`, but a full `simp` rather than `dsimp only` |
 | `tunfold_simp'` | `tunfold_simp`, then also `[execsimp]` |
 | `tnontemporal_simp` | `simp` with the `[tl_nontemporal_def]` set: unfold only the non-temporal definitions, leaving `□`, `◇`, `◯`, and `𝑈` folded |
+
+## Leads-to rules
+
+Use `trewrite [← rule]` with these `=tl=` equations to rewrite a goal, or add `at h` to rewrite a hypothesis. [Rule definitions](../Lentil/Rules/LeadsTo.lean)
+
+| Goal | Rewrite rule | Goal after rewriting |
+|---|---|---|
+| `(p ∨ q) ↝ r` | `leads_to_or_lhs` | `(p ↝ r) ∧ (q ↝ r)` |
+| `(∃ x, f x) ↝ q` | `leads_to_exists_lhs` | `∀ x, f x ↝ q` |
+| `(⌞φ⌟ ∧ p) ↝ q` | `leads_to_pure_and_lhs` | `⌞φ⌟ → (p ↝ q)` |
+
+After the existential rewrite, `tintro x` leaves `f x ↝ q`. After the pure-guard rewrite,
+`tintro hφ` gives a Lean hypothesis `hφ : φ` and leaves `p ↝ q`.
+
+| Goal | Temporal hypotheses, in argument order | Application |
+|---|---|---|
+| `p ↝ p` | — | `tapply leads_to_refl` |
+| `p ↝ q` | `p ⇒ q` | `tapply leads_to_of_always_implies h` |
+| `p ↝ r` | `p ↝ q`, `q ↝ r` | `tapply leads_to_trans h₁ h₂` |
+| `p' ↝ q'` | `p' ⇒ p`, `q ⇒ q'`, `p ↝ q` | `tapply leads_to_conseq hl hr h` |
+| `p' ↝ q` | `p' ⇒ p`, `p ↝ q` | `tapply leads_to_conseq_lhs hl h` |
+| `p ↝ q'` | `q ⇒ q'`, `p ↝ q` | `tapply leads_to_conseq_rhs hr h` |
+| `p ↝ q` | `□ inv`, `(p ∧ inv) ↝ q` | `tapply leads_to_strengthen_lhs hinv h` |
+| `(p ∨ q) ↝ r` | `p ↝ r`, `q ↝ r` | `tapply leads_to_or_lhs' hp hq` |
+| `(∃ x, f x) ↝ q` | `∀ x, f x ↝ q` | `tapply leads_to_exists_lhs' h` |
+
+`leads_to_lattice` proves `∀ c, F c ↝ G` when each stage leads to `G` or to a smaller stage
+of a well-founded relation. If some stage holds and every stage leads to a smaller one,
+`leads_to_no_infinite_descent` gives `⊥`. Use `leads_to_combine` on raw sequents to combine
+two leads-to conclusions when both destinations persist under the shared invariant.
+
+### Leads-to from fairness
+
+For a goal `p ↝ q` with `hnext : □ ⟨next⟩` and `hfair : 𝒲ℱ a`, use the weak fairness rule. [WF rules](../Lentil/Rules/WF.lean)
+
+```lean
+trevert hnext hfair
+tapply wf1_original'
+tsplit_ands
+```
+
+The three goals are `p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)`, `p ∧ ⟨next⟩ ∧ ⟨a⟩ ⇒ ◯ q`, and `p ⇒ Enabled a`.
+For `hfair : 𝒮ℱ a`, use `sf1_original'` in the same proof. Its third goal is `□ p ⇒ ◇ Enabled a`. [SF rules](../Lentil/Rules/SF.lean)
 
 ## Common proof recipes
 
