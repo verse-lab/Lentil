@@ -22,6 +22,13 @@ example : True := by
 example : [tlfml| 𝒲ℱ (fun s t => a s t ∨ b s t)] = weak_fairness (fun s t => a s t ∨ b s t) := rfl
 -- binder types that only the expected type `action σ` gives
 example : pred (Nat × Nat) := [tlfml| 𝒲ℱ (fun s t => s.1 = t.1)]
+-- A lambda that also fits `pred σ` is read as an action, alone and inside a connective.
+example : True := by
+  guard_expr ([tlfml| 𝒲ℱ (fun _ _ => True)] : pred σ) =ₛ weak_fairness (fun _ _ => True)
+  guard_expr [tlfml| Enabled ((fun _ _ => True) ∧ a)] =ₛ
+    tl_enabled (action_of_pred (tl_and (action_pred (fun _ _ => True)) (action_pred a)))
+  trivial
+
 -- parentheses around an atom take its `·`, as they did when the argument was a term
 example (hop : σ → Nat → σ → Prop) : [tlfml| Enabled (hop · 1)] = tl_enabled (fun s => hop s 1) :=
   rfl
@@ -68,6 +75,12 @@ example : [tlfml| 𝒮ℱ (a ∨ state_pred g)] = strong_fairness (action_of_pre
   rfl
 example : [tlfml| 𝒮ℱ (state_pred g)] = strong_fairness (action_of_pred (state_pred g)) := rfl
 example : [tlfml| 𝒲ℱ ◯ ⌜g⌝] = weak_fairness (action_of_pred [tlfml| ◯ ⌜g⌝]) := rfl
+
+-- A local two-state certificate admits an abstract predicate in either position.
+example [HasFiniteWindow p 2] : True := by
+  guard_expr [tlfml| Enabled p] =ₛ tl_enabled (action_of_pred p)
+  guard_expr [tlfml| 𝒮ℱ (a ∨ p)] =ₛ strong_fairness (action_of_pred (tl_or (action_pred a) p))
+  trivial
 
 -- a nested `Enabled` reads its own argument
 example : [tlfml| Enabled (Enabled (a ∨ b) ∧ a)] =
@@ -130,6 +143,16 @@ Lean could not bound the states it reads: there is no `Lentil.HasFiniteWindow` i
 example := [tlfml| Enabled p]
 
 /--
+error: the argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ` may read only the current and the next state, but
+  p
+its window
+  w
+does not reduce to a numeral
+-/
+#guard_msgs in
+example (w : Nat) [HasFiniteWindow p w] := [tlfml| Enabled p]
+
+/--
 error: the argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ` can only use atoms that are actions (`Lentil.action σ`) or temporal formulas (`Lentil.pred σ`), but
   (5 : Nat)
 has type
@@ -154,8 +177,8 @@ example : pred σ := [tlfml| 𝒲ℱ (fun s t => foo s t)]
 
 /-! ## Printing
 
-`action_of_pred f` is printed as `f` when `f` has structure. The printed form reads back as the
-same term. -/
+`action_of_pred f` is printed as `f` when `f` has structure and passes the window check.
+The printed form reads back as the same term. -/
 
 /-- info: [tlfml|𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)] : pred σ -/
 #guard_msgs in #check [tlfml| 𝒲ℱ (a ∨ b)]
@@ -173,6 +196,16 @@ same term. -/
 /-- info: [tlfml|Enabled action_of_pred p] : pred σ -/
 #guard_msgs in #check tl_enabled (action_of_pred p)
 
+-- The same compound formula gets the short form only with a usable window instance.
+/-- info: [tlfml|Enabled action_of_pred [tlfml|p ∨ ⟨ a ⟩]] : pred σ -/
+#guard_msgs in #check tl_enabled (action_of_pred [tlfml| p ∨ ⟨a⟩])
+
+section
+variable [HasFiniteWindow p 2]
+/-- info: [tlfml|Enabled (p ∨ ⟨ a ⟩)] : pred σ -/
+#guard_msgs in #check tl_enabled (action_of_pred [tlfml| p ∨ ⟨a⟩])
+end
+
 example : True := by
   guard_expr [tlfml| 𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)] =ₛ [tlfml| 𝒲ℱ (a ∨ b)]
   guard_expr [tlfml| Enabled (⌜ g ⌝ ∧ ⟨ a ⟩) → 𝒮ℱ (⟨ a ⟩ ∧ ◯⌜ h ⌝)] =ₛ
@@ -180,6 +213,37 @@ example : True := by
   guard_expr [tlfml| 𝒲ℱ (∃ n, ⟨ c n ⟩) ∧ p] =ₛ [tlfml| 𝒲ℱ (∃ n, c n) ∧ p]
   guard_expr [tlfml| 𝒲ℱ ⌜ g ⌝] =ₛ [tlfml| 𝒲ℱ ⌜g⌝]
   guard_expr [tlfml| Enabled action_of_pred p] =ₛ tl_enabled (action_of_pred p)
+  trivial
+
+open Lean Elab Tactic in
+local elab "guard_pp_roundtrip " t:term : tactic => withMainContext do
+  let original ← elabTerm t none
+  let printed := (← PrettyPrinter.ppExpr original).pretty
+  let parsed ← ofExcept (Parser.runParserCategory (← getEnv) `term printed)
+  let result ← withoutRecover <| elabTermEnsuringType parsed (← Meta.inferType original)
+  unless ← Meta.isDefEq original result do
+    throwError "reading back {printed} changed the expression"
+
+example : True := by
+  guard_pp_roundtrip [tlfml| 𝒲ℱ (∃ n, c n) → Enabled (a ∧ ◯ ⌜g⌝)]
+  guard_pp_roundtrip (tl_enabled (action_of_pred p))
+  guard_pp_roundtrip (tl_enabled (action_of_pred [tlfml| ◯ ◯ ⌜g⌝]))
+  -- inside a larger formula too
+  guard_pp_roundtrip [tlfml| p ∧ Enabled action_of_pred [tlfml| ◯ ◯ ⌜g⌝]]
+  guard_pp_roundtrip (tl_enabled (action_of_pred [tlfml| p ∨ ⟨a⟩]))
+  trivial
+
+example [HasFiniteWindow p 2] : True := by
+  guard_pp_roundtrip (tl_enabled (action_of_pred [tlfml| p ∨ ⟨a⟩]))
+  trivial
+
+example (w : Nat) [HasFiniteWindow p w] : True := by
+  guard_pp_roundtrip (tl_enabled (action_of_pred [tlfml| p ∨ ⟨a⟩]))
+  trivial
+
+set_option synthInstance.maxHeartbeats 1 in
+example : True := by
+  guard_pp_roundtrip (tl_enabled (action_of_pred [tlfml| ⟨a⟩ ∨ (⟨b⟩ ∧ ◯ ⌜g⌝)]))
   trivial
 
 /--

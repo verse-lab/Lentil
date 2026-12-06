@@ -65,6 +65,10 @@ example : (⟨ action_of_pred [tlfml| ◯ ◯ ⌜ g ⌝] ⟩) =tl= (◯ ◯ ⌜ 
 
 /-! ### Distributing `Enabled` -/
 
+-- Both actions in a conjunction must admit the same successor.
+example (e : exec σ) (i : Nat) :
+    [tlfml| Enabled (a ∧ b)] e i ↔ ∃ s', a (e i) s' ∧ b (e i) s' := Iff.rfl
+
 example : (Enabled (action_of_pred [tlfml| ⌜ g ⌝ ∧ (⟨ a ⟩ ∨ ⟨ b ⟩)])) =tl= (⌜ g ⌝ ∧ (Enabled a ∨ Enabled b)) := by
   simp only [action_of_pred_simp]
 
@@ -108,6 +112,14 @@ example : (Enabled (⌜ g ⌝ ∧ (a ∨ ∃ n < 3, c n))) =tl= (⌜ g ⌝ ∧ (
   simp only [action_of_pred_simp]
 
 /-! ### `tsimp_action_of_pred` -/
+
+-- The general bridge rewrites the named hypothesis and the goal, leaving its twin untouched.
+example (p : pred σ) [HasFiniteWindow p 2] :
+    (⟨ action_of_pred p ⟩ ∧ ⟨ action_of_pred p ⟩) |-tl- (⟨ action_of_pred p ⟩) := by
+  tstart h keep
+  tsimp_action_of_pred at h ⊢
+  guard_target =ₛ ProofMode.Entails [⟨"h", p⟩, ⟨"keep", [tlfml| ⟨ action_of_pred p ⟩]⟩] p
+  tassumption
 
 -- On selected hypotheses: the bridges for single connectives, the distribution of `Enabled`, and
 -- the general bridge for `◯ (⌜ g ⌝ ∧ ⌜ h ⌝)`, which has no bridge of its own.

@@ -491,17 +491,10 @@ partial def delab_tlfml_inner : DelabM (TSyntax `tlfml) := do
       | _ => unreachable!
     | ``Lentil.tl_enabled | ``Lentil.weak_fairness | ``Lentil.strong_fairness =>
       let f ← withAppArg do
-        if (← getExpr).isAppOfArity' ``Lentil.action_of_pred 2 then
-          let f ← withAppArg delab_tlfml_inner
-          match f with
-          -- Keep `action_of_pred p` by falling through to the term printer. Printing `𝒲ℱ p`
-          -- would require a finite-window instance for `p` when read back.
-          | `(tlfml| $_:term) => pure ()
-          -- A formula atom such as `⌜g⌝` already forms a complete argument to `𝒲ℱ`.
-          | `(tlfml| ⌜ $_ ⌝) | `(tlfml| ⌞ $_ ⌟) | `(tlfml| ⟨ $_ ⟩) | `(tlfml| ⊤) | `(tlfml| ⊥) => return f
-          -- Group compound formulas so `𝒲ℱ (⟨a⟩ ∨ ⟨b⟩)` takes the whole disjunction.
-          | _ => return ← `(tlfml| ( $f ))
-        -- Print the original action argument as a Lean term.
+        -- `Lentil.Elab.ActionFormula` registers the short form together with its elaborator.
+        -- The key is atomic: for a dotted key, `delabFor` would also try its root.
+        if let some t ← optional (delabFor `tlfml_action_formula_arg) then
+          return ← Lentil.syntax_term_to_tlfml t
         `(tlfml| $(← delab):term)
       match fn with
       | ``Lentil.tl_enabled => `(tlfml| Enabled $f )

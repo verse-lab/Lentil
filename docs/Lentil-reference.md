@@ -200,13 +200,15 @@ formula that reads only the current and the next state, an *action formula*:
 - `f` must read at most the current and the next state. This is checked with the
   `HasFiniteWindow` instances of [`tfinite_window`](#tfinite_window), so
   `◯ ◯ ⌜ g ⌝` (three states) and `◇ ⟨ a ⟩` (the whole future) are rejected. A
-  formula given as a variable or a definition of type `pred σ` has no such
-  instance either, nor do `⋀` and `⋁`: write `∃ x ∈ xs, A x` for a group of
-  actions indexed by a list.
+  variable or definition of type `pred σ` can also be used if an instance
+  supplies a width that reduces to at most two, for example a local
+  `[HasFiniteWindow p 2]`. For a group of actions indexed by a list, write
+  `∃ x ∈ xs, A x`. The library supplies no window instance for `⋀` or `⋁`.
 - A single action keeps its plain reading: `𝒲ℱ a` is `weak_fairness a`, with no
   `action_of_pred`. A single formula `p : pred σ` becomes `action_of_pred p`.
-- An action formula with structure is printed without `action_of_pred`:
-  `𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)`. The printed form reads back as the same term.
+- With `import Lentil`, the printer uses the short form `𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)`
+  when the structured formula passes the same window check. It keeps the
+  explicit `action_of_pred` when the check fails or when only `Lentil.Basic` is imported.
 
 Rules such as `wf1_original` may produce obligations that mention
 `⟨ action_of_pred f ⟩` and `Enabled (action_of_pred f)`. In proof mode,

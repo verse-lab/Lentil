@@ -91,24 +91,29 @@ private def throwAtomTypeError (t : Term) (exAction : Exception) : TermElabM α 
       has type{indentExpr type}"
   | .error _ => throw exAction
 
-/-- Checks that the formula `p`, written `f`, reads at most the current and the next state: it has
-a `HasFiniteWindow` instance whose window is at most two. -/
-def checkActionWindow (f : Syntax) (σ p : Expr) (u : Level) : TermElabM Unit := do
-  let p ← instantiateMVars p
-  -- an error in `p` has been reported already
-  if p.hasSyntheticSorry then return
-  let header := m!"the argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ` may read only the current and the \
-    next state, but{indentD f}\n"
+/-- Returns the reason `p` cannot be read as an action formula, or `none` for a window of at most
+two states. Elaboration and printing use the same instance search and width check. -/
+private def actionWindowError? (σ p : Expr) (u : Level) : MetaM (Option MessageData) := do
   let n ← mkFreshExprMVar (mkConst ``Nat)
   let .some _ ← trySynthInstance (mkApp3 (mkConst ``HasFiniteWindow [u]) σ p n)
-    | throwErrorAt f m!"{header}Lean could not bound the states it reads: there is no \
+    | return some m!"Lean could not bound the states it reads: there is no \
         `Lentil.HasFiniteWindow` instance for it. `□`, `◇`, `𝑈` and `↝` read the whole future, \
         and a temporal formula given as a variable or a definition has no such instance."
   let n ← instantiateMVars n
   let some width ← (evalNat (← withTransparency .all <| whnf n)).run
-    | throwErrorAt f m!"{header}its window{indentExpr n}\ndoes not reduce to a numeral"
+    | return some m!"its window{indentExpr n}\ndoes not reduce to a numeral"
   unless width ≤ 2 do
-    throwErrorAt f m!"{header}reads {width} states"
+    return some m!"reads {width} states"
+  return none
+
+/-- Checks that the formula `p`, written `f`, reads at most the current and the next state. -/
+def checkActionWindow (f : Syntax) (σ p : Expr) (u : Level) : TermElabM Unit := do
+  let p ← instantiateMVars p
+  -- An error in `p` has been reported already.
+  if p.hasSyntheticSorry then return
+  if let some reason ← actionWindowError? σ p u then
+    throwErrorAt f "the argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ` may read only the current and the \
+      next state, but{indentD f}\n{reason}"
 
 /-- Reads a Lean term `t` in an action formula with structure: `⟨ t ⟩` when `t` is an action, and
 `t` itself when it is a temporal formula. -/
@@ -146,6 +151,29 @@ docstring. This replaces `elabActionFromTlfmlOfTerm` of `Lentil.Basic`. -/
     let p ← withSynthesize <| elabTermEnsuringType (← `([tlfml| $f'])) s.pred
     checkActionWindow f s.σ p s.u
     return mkApp2 (mkConst ``action_of_pred [s.u]) s.σ p
+
+open PrettyPrinter.Delaborator SubExpr in
+/-- Prints a structured `action_of_pred p` argument as the formula accepted by the elaborator. -/
+@[delab tlfml_action_formula_arg] def delabActionFormulaArg : Delab := do
+  let_expr c@action_of_pred σ p := (← getExpr) | failure
+  let [u] := c.constLevels! | failure
+  -- Message printing may omit the local instances, including a certificate for an abstract `p`.
+  let fits ← liftM (m := MetaM) <| withoutModifyingState do
+    try
+      withLocalInstances (← getLCtx).decls.toList.reduceOption do
+        return (← actionWindowError? σ p u).isNone
+    catch _ => return false  -- Instance search can exhaust its heartbeat budget.
+  guard fits
+  let f ← withAppArg delab_tlfml_inner
+  match f with
+  -- Keep `action_of_pred p` by letting the caller print the original action. Reading `𝒲ℱ p`
+  -- back would require a finite-window instance for `p`.
+  | `(tlfml| $_:term) => failure
+  -- A formula atom such as `⌜g⌝` already forms a complete argument to `𝒲ℱ`.
+  | `(tlfml| ⌜ $_ ⌝) | `(tlfml| ⌞ $_ ⌟) | `(tlfml| ⟨ $_ ⟩) | `(tlfml| ⊤) | `(tlfml| ⊥) =>
+    `([tlfml| $f])
+  -- Group compound formulas so `𝒲ℱ (⟨a⟩ ∨ ⟨b⟩)` takes the whole disjunction.
+  | _ => `([tlfml| ($f)])
 
 end Lentil
 
