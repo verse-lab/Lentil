@@ -11,10 +11,6 @@ public import «Lentil».Rules.LeadsTo
 public import «Lentil».Rules.StatePred
 public import «Lentil».Rules.WF
 public import «Lentil».Rules.SF
-public import «Lentil».MetaTheory.MachineClosure
-public import «Lentil».ProofMode.Tactics
-public import «Lentil».ProofMode.Display
 public import «Lentil».Tactics.Basic
-public import «Lentil».Tactics.FiniteWindow
 public import «Lentil».Elab.ActionFormula
 

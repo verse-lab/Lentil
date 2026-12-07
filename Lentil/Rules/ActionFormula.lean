@@ -1,8 +1,7 @@
 module
 
 public import Lentil.Rules.ActionPred
-public import Lentil.Tactics.FiniteWindow
-public import Lentil.ProofMode.Tactics.Simp
+public import Lentil.FiniteWindow
 
 @[expose] public section
 
@@ -94,17 +93,15 @@ theorem action_pred_action_of_pred_enabled (a : action σ) :
 
 The default discharger of `simp` cannot prove `n ≤ 2`, so this theorem is not in
 `action_of_pred_simp`. Use `simp (disch := decide) only [action_pred_action_of_pred]`, or
-`rw [action_pred_action_of_pred]` followed by `decide`. In proof mode, `tsimp_action_of_pred`
-applies it in its last step. -/
+`rw [action_pred_action_of_pred]` followed by `decide`. -/
 theorem action_pred_action_of_pred (p : pred σ) {n : Nat} [hp : HasFiniteWindow p n]
     (hn : n ≤ 2) : (⟨ action_of_pred p ⟩) =tl= (p) := by
   funext e i
-  -- `action_of_pred p (e i) (e (i + 1))` evaluates `p` on an execution that agrees with `e`
-  -- on the two states that the certificate reads
-  have w := hp.build 2 hn
-  have h1 : p e i ↔ _ := w.sound e i
-  have h2 : p (fun | 0 => e i | _ + 1 => e (i + 1)) 0 ↔ _ := w.sound _ 0
-  exact propext (h2.trans h1.symm)
+  apply propext
+  apply hp.congr (e := fun | 0 => e i | _ + 1 => e (i + 1)) (i := 0) (t := e) (j := i)
+  intro k hk
+  have : k = 0 ∨ k = 1 := by omega
+  rcases this with rfl | rfl <;> rfl
 
 /-! ### Distributing `Enabled` -/
 
@@ -155,40 +152,3 @@ end action_of_pred
 end Lentil
 
 end
-
-/-! ### `tsimp_action_of_pred` -/
-
-public meta section
-
-namespace Lentil.ProofMode
-
-open Lean Elab Tactic
-
-/--
-`tsimp_action_of_pred` removes `action_of_pred` from a proof-mode goal, or from selected
-proof-mode hypotheses with `at`, as `tsimp` does. It turns `⟨action_of_pred p⟩` back into `p` and
-distributes `Enabled (action_of_pred p)`, in three steps:
-
-1. `tdsimp only [action_of_pred_simp]` applies the bridges for single connectives. They hold by
-   `rfl`, so this step builds no proof term.
-2. `tsimp only [action_of_pred_simp]` distributes `Enabled` over `∨`, `∃` and leading guards.
-3. `tsimp (disch := decide) only [action_pred_action_of_pred]` turns `⟨action_of_pred p⟩` into `p`
-   for any remaining `p` that reads at most two states, such as `◯ (⌜ g ⌝ ∧ ⌜ h ⌝)`.
-
-Like `tsimp`, it does not fail when nothing changes, so `all_goals tsimp_action_of_pred` also works
-when some goals have no `action_of_pred`.
--/
-syntax (name := tsimpActionOfPred) "tsimp_action_of_pred" (Lean.Parser.Tactic.location)? : tactic
-
-elab_rules : tactic
-  | `(tactic| tsimp_action_of_pred $[$loc]?) => withMainContext do
-    unless (← recognizeEntailsHypsFromGoal).isSome do
-      throwError "tsimp_action_of_pred: goal is not an Entails sequent"
-    let simpSet := mkIdent `action_of_pred_simp
-    let bridge := mkIdent ``Lentil.action_pred_action_of_pred
-    evalTactic (← `(tactic| (
-      tdsimp only [$simpSet:ident] $[$loc]?
-      tsimp only [$simpSet:ident] $[$loc]?
-      tsimp (disch := decide) only [$bridge:ident] $[$loc]?)))
-
-end Lentil.ProofMode

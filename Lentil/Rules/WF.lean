@@ -2,8 +2,6 @@ module
 
 public import Lentil.Rules.Basic
 public import Lentil.Gadgets.TheoremDeriving
-public import Lentil.ProofMode.Tactics
-public import Lentil.ProofMode.Display
 
 @[expose] public section
 
@@ -36,10 +34,6 @@ theorem wf_as_implies : (𝒲ℱ a) =tl= ((◇ □ Enabled a) → □ ◇ ⟨a�
   rw [wf_alt1, implies_to_or] ; (repeat rw [always_eventually_or_distrib]) ; simp [tlsimp]
 
 end wf_def
-
-/-- Weak fairness after a finite prefix gives weak fairness. -/
-instance prefixClosedWeakFairness (a : action σ) : ProofMode.PrefixClosed (weak_fairness a) where
-  prefix_closed := by rw [wf_alt1', eventually_always_eventually]
 
 /--
 A useful rule for proving `↝`. Compared with its original presentation in
@@ -85,16 +79,12 @@ theorem wf1_original {p q : pred σ} (next a : action σ) :
   ((p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)) ∧
    ((p ∧ ⟨next⟩ ∧ ⟨a⟩ ⇒ ◯ q)) ∧
    ((p ⇒ Enabled a))) |-tl- (□ ⟨next⟩ ∧ 𝒲ℱ a → p ↝ q) := by
-  tstart hpuntilq haq henable
-  trintro ⟨hnext, hfair⟩
-  tapply wf1 (next := next) (a := a)
-  tsplit_ands
-  · rw [later_or] ; tapply hpuntilq
-  · tapply haq
-  · intro e i ⟨_, _, henable, _⟩ k hp
-    exact Or.inl (henable k hp)
-  · tapply hnext
-  · tapply hfair
+  intro e i ⟨hstay, hstep, hen⟩ ⟨hnext, hfair⟩
+  rw [later_or] at hstay
+  apply wf1 next a e i
+  refine ⟨hstay, hstep, ?_, hnext, hfair⟩
+  intro k hp
+  exact Or.inl (hen k hp)
 
 theorem wf1_original' {p q : pred σ} (next a : action σ) :
   ((p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)) ∧

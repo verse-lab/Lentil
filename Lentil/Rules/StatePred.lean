@@ -1,7 +1,6 @@
 module
 
 public import Lentil.Rules.BigOp
-public import Lentil.Tactics.FiniteWindow
 
 @[expose] public section
 
@@ -17,9 +16,6 @@ namespace Lentil
 section state_pred_specialized
 
 variable {σ : Type u}
-
--- NOTE: The following several theorems can also be derived from the
--- finite window stuff, but keeping them explicit might be good
 
 theorem state_preds_and (p q : σ → Prop) : (⌜ p ⌝ ∧ ⌜ q ⌝) =tl= ⌜ fun s => p s ∧ q s ⌝ := by
   funext e i ; tnontemporal_simp
@@ -41,9 +37,6 @@ theorem state_preds_forall {α : Sort v} (p : α → σ → Prop) : (∀ x, ⌜ 
 
 theorem state_preds_exists {α : Sort v} (p : α → σ → Prop) : (∃ x, ⌜ p x ⌝) =tl= ⌜ fun s => ∃ x, p x s ⌝ := by
   funext e i ; tnontemporal_simp
-
--- NOTE: The following several theorems can also be derived from the
--- finite window stuff, but is keeping them explicit good?
 
 theorem state_pred_valid_iff (p : σ → Prop) : (|-tl- ⌜ p ⌝) ↔ ∀ s, p s := by
   constructor
@@ -83,8 +76,8 @@ theorem init_invariant {init : σ → Prop} {next : action σ} {inv : σ → Pro
     (hnext : ∀ s s', next s s' → inv s → inv s') :
   (⌜ init ⌝ ∧ □ ⟨next⟩) |-tl- (□ ⌜ inv ⌝) := by
   have hstep : (⌜ inv ⌝ ∧ ⟨next⟩) |-tl- (◯ ⌜ inv ⌝) := by
-    tfinite_window
-    aesop
+    intro e i ⟨hinv, hstep⟩
+    exact hnext _ _ hstep hinv
   rw (occs := .pos [2]) [always_induction]
   rw [and_pred_implies_split] ; apply And.intro
   · intro e i ⟨hinit', _⟩

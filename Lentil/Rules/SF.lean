@@ -79,17 +79,13 @@ theorem sf1_original {p q : pred σ} (next a : action σ) :
   ((p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)) ∧
    ((p ∧ ⟨next⟩ ∧ ⟨a⟩ ⇒ ◯ q)) ∧
    ((□ p ⇒ ◇ Enabled a))) |-tl- (□ ⟨next⟩ ∧ 𝒮ℱ a → p ↝ q) := by
-  tstart hpuntilq haq henable
-  trintro ⟨hnext, hfair⟩
-  tapply sf1 (next := next) (a := a)
-  tsplit_ands
-  · rw [later_or] ; tapply hpuntilq
-  · tapply haq
-  · intro e i ⟨_, _, henable, _⟩ k hp
-    rcases henable k hp with ⟨m, hm⟩
-    exact ⟨m, Or.inl hm⟩
-  · tapply hnext
-  · tapply hfair
+  intro e i ⟨hstay, hstep, hen⟩ ⟨hnext, hfair⟩
+  rw [later_or] at hstay
+  apply sf1 next a e i
+  refine ⟨hstay, hstep, ?_, hnext, hfair⟩
+  intro k hp
+  obtain ⟨n, ha⟩ := hen k hp
+  exact ⟨n, Or.inl ha⟩
 
 theorem sf1_original' {p q : pred σ} (next a : action σ) :
   ((p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)) ∧

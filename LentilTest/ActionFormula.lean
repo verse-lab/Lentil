@@ -89,59 +89,24 @@ example (a₁ a₂ a₃ a₄ a₅ : action σ) (s : σ) (h₅ : enabled a₅ s) 
 
 /-! ### Weak fairness of a group with `wf1_original` -/
 
--- `𝒲ℱ (A ∨ B)` is `𝒲ℱ (action_of_pred (⟨ A ⟩ ∨ ⟨ B ⟩))`. The obligations of `wf1_original`
--- mention the group only through `⟨action_of_pred _⟩` and `Enabled (action_of_pred _)`, which
--- `tsimp_action_of_pred` turns into the members. The first obligation has no `action_of_pred`.
 example (next A B : action σ) (p q : σ → Prop)
     (hstay : ∀ s s', p s → next s s' → p s' ∨ q s')
     (hhelp : ∀ s s', p s → next s s' → A s s' ∨ B s s' → q s')
     (hen : ∀ s, p s → enabled A s ∨ enabled B s) :
     (□ ⟨ next ⟩ ∧ 𝒲ℱ (A ∨ B)) |-tl- (⌜ p ⌝ ↝ ⌜ q ⌝) := by
-  tstart hnext hfair
-  trevert hnext hfair
-  trewrite [← Lentil.and_imp]
-  tapply wf1_original
-  tsplit_ands
-  all_goals tsimp_action_of_pred
-  all_goals tmonotone
-  all_goals tfinite_window
-  all_goals grind
+  intro e i hfair
+  apply wf1_original next _ e i _ hfair
+  refine ⟨?_, ?_, ?_⟩
+  · intro k ⟨hp, hn⟩
+    exact hstay _ _ hp hn
+  · intro k ⟨hp, hn, hab⟩
+    exact hhelp _ _ hp hn hab
+  · intro k hp
+    simp only [action_of_pred_simp]
+    exact hen _ hp
 
 -- a guarded group, written with the action-formula notation
 example : (Enabled (⌜ g ⌝ ∧ (a ∨ ∃ n < 3, c n))) =tl= (⌜ g ⌝ ∧ (Enabled a ∨ ∃ n < 3, Enabled (c n))) := by
   simp only [action_of_pred_simp]
-
-/-! ### `tsimp_action_of_pred` -/
-
--- The general bridge rewrites the named hypothesis and the goal, leaving its twin untouched.
-example (p : pred σ) [HasFiniteWindow p 2] :
-    (⟨ action_of_pred p ⟩ ∧ ⟨ action_of_pred p ⟩) |-tl- (⟨ action_of_pred p ⟩) := by
-  tstart h keep
-  tsimp_action_of_pred at h ⊢
-  guard_target =ₛ ProofMode.Entails [⟨"h", p⟩, ⟨"keep", [tlfml| ⟨ action_of_pred p ⟩]⟩] p
-  tassumption
-
--- On selected hypotheses: the bridges for single connectives, the distribution of `Enabled`, and
--- the general bridge for `◯ (⌜ g ⌝ ∧ ⌜ h ⌝)`, which has no bridge of its own.
-example : (⟨ action_of_pred [tlfml| ⟨ a ⟩ ∨ ◯ (⌜ g ⌝ ∧ ⌜ h ⌝)] ⟩ ∧ Enabled (⌜ g ⌝ ∧ (a ∨ b))) |-tl-
-    (⟨ a ⟩ ∨ ◯ (⌜ g ⌝ ∧ ⌜ h ⌝)) := by
-  tstart h1 h2
-  tsimp_action_of_pred at h1 h2
-  guard_target =ₛ ProofMode.Entails [⟨"h1", [tlfml| ⟨ a ⟩ ∨ ◯ (⌜ g ⌝ ∧ ⌜ h ⌝)]⟩,
-    ⟨"h2", [tlfml| ⌜ g ⌝ ∧ (Enabled a ∨ Enabled b)]⟩] [tlfml| ⟨ a ⟩ ∨ ◯ (⌜ g ⌝ ∧ ⌜ h ⌝)]
-  tassumption
-
--- On the goal, by default.
-example : (Enabled a ∨ ∃ n < 3, Enabled (c n)) |-tl- (Enabled (a ∨ ∃ n < 3, c n)) := by
-  tstart h
-  tsimp_action_of_pred
-  guard_target =ₛ ProofMode.Entails [⟨"h", [tlfml| Enabled a ∨ ∃ n < 3, Enabled (c n)]⟩]
-    [tlfml| Enabled a ∨ ∃ n < 3, Enabled (c n)]
-  tassumption
-
-/-- error: tsimp_action_of_pred: goal is not an Entails sequent -/
-#guard_msgs in
-example : (Enabled (a ∨ b)) =tl= (Enabled a ∨ Enabled b) := by
-  tsimp_action_of_pred
 
 end Lentil.Test.ActionFormula

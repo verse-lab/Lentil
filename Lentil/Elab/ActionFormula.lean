@@ -1,6 +1,6 @@
 module
 
-public import Lentil.Tactics.FiniteWindow
+public import Lentil.FiniteWindow
 
 /-!
 # Action formulas as the argument of `Enabled`, `𝒲ℱ` and `𝒮ℱ`
@@ -15,7 +15,7 @@ reads only the current and the next state, an *action formula*, such as `⌜ g �
   `𝒲ℱ (a ∨ b)` is `𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)`. A term atom of type `pred σ` stays a formula.
 
 `action_of_pred f` has the intended meaning only when `f` reads at most two states. This is
-checked here with the `HasFiniteWindow` instances of `tfinite_window`: the window of `f` must be
+checked here with `HasFiniteWindow`: the window of `f` must be
 at most two. So `◯ ◯ ⌜ g ⌝` is rejected because it reads three states, and `◇ ⟨ a ⟩` because it
 has no finite window.
 

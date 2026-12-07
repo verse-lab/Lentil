@@ -112,9 +112,8 @@ end
 example : pred (Nat × Nat) := [tlfml| 𝒲ℱ ((fun s t => s.1 = t.1) ∨ ⌜fun s => s.2 = 0⌝)]
 
 -- in sequents
-example : (𝒲ℱ (a ∨ b) ∧ Enabled (⌜g⌝ ∧ a)) |-tl- (Enabled (⌜g⌝ ∧ a)) := by
-  tstart hwf h
-  tassumption
+example : (𝒲ℱ (a ∨ b) ∧ Enabled (⌜g⌝ ∧ a)) |-tl- (Enabled (⌜g⌝ ∧ a)) :=
+  fun _ _ h => h.2
 
 /-! ## Errors -/
 
@@ -245,25 +244,6 @@ set_option synthInstance.maxHeartbeats 1 in
 example : True := by
   guard_pp_roundtrip (tl_enabled (action_of_pred [tlfml| ⟨a⟩ ∨ (⟨b⟩ ∧ ◯ ⌜g⌝)]))
   trivial
-
-/--
-trace: σ : Type u
-g h : σ → Prop
-a b : action σ
-c : Nat → action σ
-p : pred σ
-A : Nat → action σ
-n : Nat
-hg : (𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)) |-tl- (Enabled (⌜ g ⌝ ∧ ⟨ a ⟩))
-⊢ ⏎
-  h : 𝒲ℱ (⟨ a ⟩ ∨ ⟨ b ⟩)
-  |-tl- Enabled (⌜ g ⌝ ∧ ⟨ a ⟩)
--/
-#guard_msgs in
-example (hg : (𝒲ℱ (a ∨ b)) |-tl- (Enabled (⌜g⌝ ∧ a))) : (𝒲ℱ (a ∨ b)) |-tl- (Enabled (⌜g⌝ ∧ a)) := by
-  tstart h
-  trace_state
-  exact hg
 
 /-! ## Reading terms differently
 

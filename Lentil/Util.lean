@@ -28,17 +28,11 @@ register_simp_attr tlsimp_def
 /-- Marking the things to simplify when explicitly reasoning about `exec`. -/
 register_simp_attr execsimp
 
-/-- Marking the definitions unfolded by `tfinite_window`. -/
-register_simp_attr tl_finite_window_def
-
 /-- Marking the theorems that can be simplify reasoning at the LTL level. -/
 register_simp_attr tlsimp
 
 /-- Marking the theorems that are dual to some existing theorems. -/
 register_simp_attr tldual
-
-/-- Marking the theorems that are used for normalizing sequents. -/
-register_simp_attr tlnormsimp
 
 /-- Marking the theorems that eliminate `action_of_pred`. They turn `⟨action_of_pred p⟩`
 back into `p`, and distribute `Enabled (action_of_pred p)` over `∨`, `∃` and guards. -/

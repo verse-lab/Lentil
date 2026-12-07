@@ -3,8 +3,6 @@ module
 public import Lean
 public import Lentil.Rules.Basic
 public import Lentil.Gadgets.TheoremDeriving
-public import Lentil.ProofMode.Tactics
-public import Lentil.ProofMode.Display
 
 @[expose] public section
 
@@ -67,15 +65,13 @@ theorem leads_to_of_always_implies {p q : pred σ} :
 
 theorem leads_to_conseq_lhs {p p' q : pred σ} :
   |-tl- ((p' ⇒ p) → (p ↝ q) → (p' ↝ q)) := by
-  tnormalize ; tstart himp hlt
-  thave h := leads_to_of_always_implies himp
-  tapply leads_to_trans h hlt
+  intro e i himp hlt
+  exact leads_to_trans e i (leads_to_of_always_implies e i himp) hlt
 
 theorem leads_to_conseq_rhs {p q q' : pred σ} :
   |-tl- ((q ⇒ q') → (p ↝ q) → (p ↝ q')) := by
-  tnormalize ; tstart himp hlt
-  thave h := leads_to_of_always_implies himp
-  tapply leads_to_trans hlt h
+  intro e i himp hlt
+  exact leads_to_trans e i hlt (leads_to_of_always_implies e i himp)
 
 theorem leads_to_combine {Γ Γ' p1 q1 p2 q2 : pred σ}
   (h1 : (□ Γ ∧ Γ') |-tl- (p1 ↝ q1))
@@ -104,22 +100,14 @@ theorem leads_to_strengthen_lhs {p q inv : pred σ} :
 theorem leads_to_lattice {α : Sort v} {r : α → α → Prop} (hwf : WellFounded r)
     (F : α → pred σ) (G : pred σ) :
     (∀ c, F c ↝ (G ∨ ∃ d, ⌞ r d c ⌟ ∧ F d)) |-tl- (∀ c, F c ↝ G) := by
-  tstart hLattice
-  tintro c
-  induction c using WellFounded.induction hwf
-  rename_i c ih
-  thave h := hLattice c
-  ttoggle_goal_under_always
-  treplace h := always_weaken h
-  trewrite [eventually_or, or_in_imp_rhs] at h
-  trcases h with (h | h)
-  on_goal 1=> tapply h
-  tintro h1 ; tspecialize h h1 ; tclear h1
-  tadvance h
-  trcases h with ⟨d, hr, hd⟩ ; tpull_pure hr
-  trevert hd
-  ttoggle_goal_under_always
-  exact ih _ hr
+  intro e i h c
+  induction c using hwf.induction with
+  | h c ih =>
+    intro k hc
+    obtain ⟨m, hG | ⟨d, hd, hF⟩⟩ := h c k hc
+    · exact ⟨m, hG⟩
+    · obtain ⟨n, hn⟩ := ih d hd (k + m) (by simpa only [Nat.add_assoc] using hF)
+      exact ⟨m + n, by simpa only [Nat.add_assoc] using hn⟩
 
 /-- The converse of `leads_to_lattice`: if the lattice rule for `r` is valid over
     some nonempty state type, then `r` is well-founded. Pure stages already suffice:
@@ -140,17 +128,11 @@ theorem wellFounded_of_leads_to_lattice [Nonempty σ] {α : Sort v} {r : α → 
 theorem leads_to_no_infinite_descent {α : Sort v} {r : α → α → Prop}
     (hwf : WellFounded r) (F : α → pred σ) :
     ((∀ c, F c ↝ (∃ d, ⌞ r d c ⌟ ∧ F d)) ∧ (∃ c, F c)) |-tl- ⊥ := by
-  tstart hprogress hex
-  thave hlat : ∀ c, F c ↝ ⊥ by
-    tapply' leads_to_lattice hwf F ⊥
-    tsimp only [Lentil.false_or]
-    tassumption
-  trcases hex with ⟨c, hc⟩
-  tspecialize hlat c
-  tmap hc using hlat
-  tclear *- hc
-  tadvance hc
-  tassumption
+  intro e i ⟨hprogress, c, hc⟩
+  have step : [tlfml| ∀ c, F c ↝ (⊥ ∨ ∃ d, ⌞ r d c ⌟ ∧ F d)] e i := by
+    simpa only [Lentil.false_or] using hprogress
+  obtain ⟨_, hf⟩ := leads_to_lattice hwf F tl_false e i step c 0 (by simpa only [Nat.add_zero] using hc)
+  exact hf
 
 end leads_to
 
