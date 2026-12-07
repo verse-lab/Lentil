@@ -323,4 +323,27 @@ example (lemB : (a) |-tl- (b)) (lemC : (a) |-tl- (c)) : (a) |-tl- (b) := by
   guard_target =ₛ Entails [⟨"h", b⟩, ⟨"h", c⟩] b
   tassumption
 
+/-! ## A client's rule for term atoms -/
+
+-- A client can read a term atom with its own rule for `[tlfml| $t:term]`. `client_atom% p` has no
+-- meaning as an ordinary Lean term, so these examples elaborate only if `thave` and `tsuffices` read a
+-- formula that is a single term atom through `[tlfml| …]`.
+syntax "client_atom% " term:max : term
+
+macro_rules
+  | `([tlfml| client_atom% $t:term]) => `($t)
+
+example : (a) |-tl- (a) := by
+  tstart ha
+  thave h : client_atom% a by tassumption
+  guard_target =ₛ Entails [⟨"ha", a⟩, ⟨"h", a⟩] a
+  tassumption
+
+example : (a) |-tl- (a) := by
+  tstart ha
+  tsuffices h : client_atom% a by
+    guard_target =ₛ Entails [⟨"ha", a⟩, ⟨"h", a⟩] a
+    tassumption
+  tassumption
+
 end Lentil.ProofMode.Test.Have

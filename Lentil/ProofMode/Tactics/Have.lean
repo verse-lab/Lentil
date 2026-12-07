@@ -433,7 +433,10 @@ syntax (name := tlSufficesTac) "tsuffices" (ppSpace colGt ident) " : " tlfml " b
 
 private def haveOrSufficesCommon (h : Ident) (fml : TSyntax `tlfml) : TacticM Unit := do
   let nameStr := toString h.getId
-  let fmlTerm ← Lentil.syntax_tlfml_to_term fml
+  -- CHECK Is this really necessary?
+  -- Also a formula that is a single term atom goes through `[tlfml| …]`, so that a client's rule for
+  -- `[tlfml| $t:term]` reads it as it reads the term atoms of other formulas.
+  let fmlTerm ← `([tlfml| $fml])
   evalTactic <| ← `(tactic|
     refine $(mkIdent ``Entails_have_or_suffices)
       ($(quote nameStr)) $fmlTerm ?_ ?_)
