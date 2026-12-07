@@ -3,7 +3,6 @@ module
 public import Lean
 public import Lentil.Utils.MetaUtil
 public import Lentil.Utils.SyntaxUtil
-public meta import Lentil.Utils.MiscLemmas
 
 public meta section
 
@@ -19,23 +18,5 @@ register_option lentil.pp.autoRenderSatisfies : Bool := {
   descr := "Automatically render an application `p e` as `e |=tl= p` when `p` is a LTL formula. "
 }
 
-/-- Marking the non-temporal parts of Lentil. -/
-register_simp_attr tl_nontemporal_def
-
-/-- Marking the LTL definitions. -/
+/-- The LTL definitions unfolded by `tunfold_simp`. -/
 register_simp_attr tlsimp_def
-
-/-- Marking the things to simplify when explicitly reasoning about `exec`. -/
-register_simp_attr execsimp
-
-/-- Marking the theorems that can be simplify reasoning at the LTL level. -/
-register_simp_attr tlsimp
-
-/-- Marking the theorems that are dual to some existing theorems. -/
-register_simp_attr tldual
-
-/-- Marking the theorems that eliminate `action_of_pred`. They turn `⟨action_of_pred p⟩`
-back into `p`, and distribute `Enabled (action_of_pred p)` over `∨`, `∃` and guards. -/
-register_simp_attr action_of_pred_simp
-
-initialize registerTraceClass `lentil.debug

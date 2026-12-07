@@ -71,10 +71,6 @@ def always {α : Type u} (p : pred α) : pred α := fun e i => ∀ k, p e (i + k
 def eventually {α : Type u} (p : pred α) : pred α := fun e i => ∃ k, p e (i + k)
 def later {α : Type u} (p : pred α) : pred α := fun e i => p e (i + 1)
 
-theorem exec.take_length {α : Type u} (k : Nat) (σ : exec α) : (σ.take k).length = k := by
-  unfold exec at σ
-  simp [exec.take]
-
 theorem exec.drop_drop {α : Type u} (k l : Nat) (σ : exec α) : (σ.drop k).drop l = σ.drop (k + l) := by
   funext n ; simp [exec.drop] ; ac_rfl
 
@@ -84,11 +80,6 @@ def pred_implies_initial {α : Type u} (p q : pred α) : Prop := ∀ (σ : exec 
 def valid_initial {α : Type u} (p : pred α) : Prop := ∀ (σ : exec α), p σ 0
 def valid {α : Type u} (p : pred α) : Prop := ∀ (σ : exec α) i, p σ i
 def equiv_init {α : Type u} (p q : pred α) : Prop := ∀ (σ : exec α), p σ 0 ↔ q σ 0
-
-@[refl] theorem pred_implies_refl {α : Type u} (p : pred α) : pred_implies p p := fun _ _ => id
-
-theorem pred_implies_trans {p q r : pred α} : pred_implies p q → pred_implies q r → pred_implies p r := by
-  intros h1 h2 e i hp ; exact h2 e i (h1 e i hp)
 
 def enabled {α : Type u} (a : action α) (s : α) : Prop := ∃ s', a s s'
 def tl_enabled {α : Type u} (a : action α) : pred α := state_pred (enabled a)
@@ -103,16 +94,6 @@ class Foldable (c : Type u → Type v) where
 
 instance : Foldable List where
   fold op _ _ b f s := List.foldr (op <| f ·) b s
-
-theorem Foldable.list_index_form_change {α : Type u} {β : Type w} (op : β → β → β) [inst1 : Std.Commutative op] [inst2 : Std.Associative op]
-    (b : β) (f : α → β) (l : List α) :
-  Foldable.fold op b f l = Foldable.fold op b (f <| l[·]) (List.finRange l.length) := by
-  induction l with
-  | nil => rfl
-  | cons x l ih =>
-    simp [Foldable.fold, List.finRange_succ] at *
-    rw [ih] ; apply congrArg
-    rw [List.foldr_map] ; simp
 
 def tl_bigwedge {α : Type u} {β : Type v} {c} [Foldable c] (f : β → pred α) (s : c β) : pred α :=
   Foldable.fold tl_and tl_true f s

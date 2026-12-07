@@ -16,8 +16,6 @@ import Lentil
     - [Action formulas](#action-formulas)
   - [Term-level notation](#term-level-notation)
   - [Parser precedence rules](#parser-precedence-rules)
-  - [Leads-to rules](#leads-to-rules)
-    - [Leads-to from fairness](#leads-to-from-fairness)
 
 ## Formula notation
 
@@ -191,23 +189,3 @@ Examples:
 [tlfml| p ⇒ q → r] = [tlfml| (p ⇒ q) → r]
 [tlfml| p → q ↔ r] = [tlfml| (p → q) ↔ r]
 ```
-
-## Leads-to rules
-
-| Goal | Rewrite rule | Goal after rewriting |
-|---|---|---|
-| `(p ∨ q) ↝ r` | `leads_to_or_lhs` | `(p ↝ r) ∧ (q ↝ r)` |
-| `(∃ x, f x) ↝ q` | `leads_to_exists_lhs` | `∀ x, f x ↝ q` |
-| `(⌞φ⌟ ∧ p) ↝ q` | `leads_to_pure_and_lhs` | `⌞φ⌟ → (p ↝ q)` |
-
-`leads_to_lattice` proves `∀ c, F c ↝ G` when each stage leads to `G` or to a smaller stage
-of a well-founded relation. If some stage holds and every stage leads to a smaller one,
-`leads_to_no_infinite_descent` gives `⊥`. Use `leads_to_combine` on raw sequents to combine
-two leads-to conclusions when both destinations persist under the shared invariant.
-
-### Leads-to from fairness
-
-The weak fairness rule `wf1_original'` derives `p ↝ q` from `□ ⟨next⟩` and `𝒲ℱ a`
-given the premises `p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)`, `p ∧ ⟨next⟩ ∧ ⟨a⟩ ⇒ ◯ q`, and
-`p ⇒ Enabled a`. The strong fairness rule `sf1_original'` uses `𝒮ℱ a` and replaces
-the third premise with `□ p ⇒ ◇ Enabled a`.
