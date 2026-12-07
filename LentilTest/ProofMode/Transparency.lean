@@ -26,23 +26,26 @@ attribute [local semireducible] exec pred
 def localCondition {σ : Type u} (p q : σ → Prop) : pred σ :=
   [tlfml| ⌜ p ⌝ ∧ ◯ ⌜ q ⌝]
 
+private theorem eventuallyOfNow {σ : Type u} {p : pred σ} : (p) |-tl- ◇ p :=
+  fun _ _ h => ⟨0, h⟩
+
 example {σ : Type u} (p q : pred σ) : (□ p ∧ ◇ q) |-tl- (◇ q) := by
   tstart hp hq
   tadvance hq
-  tapply now_weaken_to_eventually
+  tapply eventuallyOfNow
   tassumption
 
 example {σ : Type u} (p : σ → Prop) : (◇ ⌜ p ⌝) |-tl- (◇ ⌜ p ⌝) := by
   tstart hp
   tadvance hp
-  tapply now_weaken_to_eventually
+  tapply eventuallyOfNow
   tassumption
 
 example {σ : Type u} (p q : pred σ) :
     (◇ (p ∧ ◯ q)) |-tl- (◇ (p ∧ ◯ q)) := by
   tstart h
   tadvance h
-  tapply now_weaken_to_eventually
+  tapply eventuallyOfNow
   tassumption
 
 example {σ : Type u} (p q : σ → Prop) :
@@ -52,7 +55,7 @@ example {σ : Type u} (p q : σ → Prop) :
   tadvance h
   guard_target =ₛ Entails [⟨"h", [tlfml| ⌜ p ⌝ ∧ ◯ ⌜ q ⌝]⟩]
     [tlfml| ◇ (⌜ p ⌝ ∧ ◯ ⌜ q ⌝)]
-  tapply now_weaken_to_eventually
+  tapply eventuallyOfNow
   tassumption
 
 example {σ : Type u} (p q : σ → Prop) :

@@ -20,5 +20,5 @@ jobs:
         with:
           auto-config: "false"
           build: "true"
-          build-args: "Lentil LentilApplications"
+          build-args: "Lentil"
           test: "true"

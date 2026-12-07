@@ -87,26 +87,6 @@ example (a₁ a₂ a₃ a₄ a₅ : action σ) (s : σ) (h₅ : enabled a₅ s) 
   simp only [action_of_pred_simp]
   grind
 
-/-! ### Weak fairness of a group with `wf1_original` -/
-
--- `𝒲ℱ (A ∨ B)` is `𝒲ℱ (action_of_pred (⟨ A ⟩ ∨ ⟨ B ⟩))`. The obligations of `wf1_original`
--- mention the group only through `⟨action_of_pred _⟩` and `Enabled (action_of_pred _)`, which
--- `tsimp_action_of_pred` turns into the members. The first obligation has no `action_of_pred`.
-example (next A B : action σ) (p q : σ → Prop)
-    (hstay : ∀ s s', p s → next s s' → p s' ∨ q s')
-    (hhelp : ∀ s s', p s → next s s' → A s s' ∨ B s s' → q s')
-    (hen : ∀ s, p s → enabled A s ∨ enabled B s) :
-    (□ ⟨ next ⟩ ∧ 𝒲ℱ (A ∨ B)) |-tl- (⌜ p ⌝ ↝ ⌜ q ⌝) := by
-  tstart hnext hfair
-  trevert hnext hfair
-  trewrite [← Lentil.and_imp]
-  tapply wf1_original
-  tsplit_ands
-  all_goals tsimp_action_of_pred
-  all_goals tmonotone
-  all_goals tfinite_window
-  all_goals grind
-
 -- a guarded group, written with the action-formula notation
 example : (Enabled (⌜ g ⌝ ∧ (a ∨ ∃ n < 3, c n))) =tl= (⌜ g ⌝ ∧ (Enabled a ∨ ∃ n < 3, Enabled (c n))) := by
   simp only [action_of_pred_simp]

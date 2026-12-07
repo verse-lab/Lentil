@@ -99,6 +99,6 @@ example : (wrapPred p ∧ wrapPred q) |-tl- (wrapPred p) := by
 -- The old all-definition unfolding tactic is still available under its new name.
 example : |-tl- ([tlfml| ⊤] : pred σ) := by
   tunfold_defs
-  apply valid_pure True.intro
+  exact fun _ _ => True.intro
 
 end Lentil.ProofMode.Test.Simp

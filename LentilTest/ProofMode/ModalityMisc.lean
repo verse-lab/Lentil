@@ -100,8 +100,8 @@ example : (□ p ∧ ◇ q ∧ □ r) |-tl- (◇ q) := by
   tstart hp hq hr
   tadvance hq
   guard_target =ₛ Entails [⟨"hp", [tlfml| □ p]⟩, ⟨"hq", q⟩, ⟨"hr", [tlfml| □ r]⟩] [tlfml| ◇ q]
-  tapply Lentil.now_weaken_to_eventually
-  tassumption
+  tclear hp hr
+  exact fun _ _ h => ⟨0, h⟩
 
 example (h : (𝒲ℱ a ∧ p) |-tl- (◇ q)) :
     (𝒲ℱ a ∧ ◇ p) |-tl- (◇ q) := by
@@ -109,6 +109,11 @@ example (h : (𝒲ℱ a ∧ p) |-tl- (◇ q)) :
   tadvance hp
   guard_target =ₛ Entails [⟨"hwf", [tlfml| 𝒲ℱ a]⟩, ⟨"hp", p⟩] [tlfml| ◇ q]
   exact h
+
+example : (◇ 𝒲ℱ a) |-tl- (𝒲ℱ a) := by
+  tstart h
+  tadvance h
+  tassumption
 
 example (h : (𝒮ℱ a ∧ p) |-tl- (◇ q)) :
     (𝒮ℱ a ∧ ◇ p) |-tl- (◇ q) := by

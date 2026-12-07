@@ -30,7 +30,7 @@ example : (q) |-tl- (⊤) := by
   tclear hq
   texit
   -- Goal is now `valid (tl_true : pred σ) = ∀ σ', σ'.satisfies tl_true`.
-  exact valid_pure True.intro
+  exact fun _ _ => True.intro
 
 -- After some proof-mode tactics we can drop back to the raw view to finish.
 example : (p) |-tl- (p ∨ q) := by

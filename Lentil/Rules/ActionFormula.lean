@@ -1,6 +1,5 @@
 module
 
-public import Lentil.Rules.ActionPred
 public import Lentil.Tactics.FiniteWindow
 public import Lentil.ProofMode.Tactics.Simp
 

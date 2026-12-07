@@ -113,45 +113,55 @@ example (lem1 : |-tl- (a ∨ b)) (lem2 : |-tl- (a → c)) :
   · tapply lem2
   · tassumption
 
--- Backward application of `tl_iff_intro` leaves both directions of a
+-- Backward application of an introduction rule leaves both directions of a
 -- biconditional as one conjunctive goal.
-example : (p ∧ q) |-tl- (p ↔ q) := by
+example (introRule : ∀ {a b : pred σ}, |-tl- ((a → b) → (b → a) → (a ↔ b))) :
+    (p ∧ q) |-tl- (p ↔ q) := by
   tstart hp hq
-  tapply Lentil.tl_iff_intro
+  tapply introRule
   guard_target =ₛ Entails [⟨"hp", p⟩, ⟨"hq", q⟩] [tlfml| (p → q) ∧ (q → p)]
   tsplit_ands <;> (tintro h ; tassumption)
 
--- A biconditional hypothesis is used through `tl_iff_mp` and `tl_iff_mpr`.
-example : ((p ↔ q) ∧ q) |-tl- (p) := by
+-- Apply the reverse implication of a biconditional hypothesis.
+example (rev : ∀ {a b : pred σ}, |-tl- ((a ↔ b) → b → a)) : ((p ↔ q) ∧ q) |-tl- (p) := by
   tstart h hq
-  tapply Lentil.tl_iff_mpr h hq
+  tapply rev h hq
 
-example : ((p ↔ q) ∧ (q ↔ r)) |-tl- (r ↔ p) := by
+example (trans : ∀ {a b c : pred σ}, |-tl- ((a ↔ b) → (b ↔ c) → (a ↔ c)))
+    (symm : ∀ {a b : pred σ}, |-tl- ((a ↔ b) → (b ↔ a))) :
+    ((p ↔ q) ∧ (q ↔ r)) |-tl- (r ↔ p) := by
   tstart hpq hqr
-  thave hpr := Lentil.tl_iff_trans hpq hqr
-  tapply Lentil.tl_iff_symm hpr
+  thave hpr := trans hpq hqr
+  tapply symm hpr
 
-example : (r) |-tl- (p ↔ p) := by
+example (refl : ∀ {a : pred σ}, |-tl- (a ↔ a)) : (r) |-tl- (p ↔ p) := by
   tstart hr
-  tapply Lentil.tl_iff_refl
+  tapply refl
 
 -- Predicate parameters of inference rules are inferred from the target and
 -- the temporal premises created by backward application.
-example : (a ∧ (a → b)) |-tl- (b) := by
+example (rule : ∀ {a b : pred σ}, (a ∧ (a → b)) |-tl- (b)) : (p ∧ (p → q)) |-tl- (q) := by
   tstart ha hab
-  tapply Lentil.modus_ponens
+  tapply rule
   tsplit_ands <;> tassumption
 
--- Applying `wf1` with its action arguments supplied should still infer the
+section
+
+variable (a b : pred σ)
+variable (rule : ∀ {τ : Type u} {p q : pred τ} (next a : action τ),
+    ((⟨next⟩ ∧ ⟨a⟩) ∧ (p ↝ q)) |-tl- (p ↝ q))
+include rule
+
+-- Applying an action rule with its action arguments supplied should still infer the
 -- state predicates from the current goal.
 example (next act : action σ) : (⊥) |-tl- (p ↝ q) := by
   tstart h
-  tapply wf1 (next := next) (a := act)
+  tapply rule (next := next) (a := act)
   tcontradiction
 
 example : (⊥) |-tl- (a ↝ b) := by
   tstart h
-  tapply (wf1 _ _)
+  tapply (rule _ _)
   on_goal 2=> exact fun _ _ => False
   on_goal 2=> exact fun _ _ => False
   tcontradiction
@@ -160,7 +170,7 @@ example : (⊥) |-tl- (a ↝ b) := by
 -- the explicit action arguments by inserting ordinary Lean holes.
 example : (⊥) |-tl- (a ↝ b) := by
   tstart h
-  tapply' wf1
+  tapply' rule
   on_goal 2=> exact fun _ _ => False
   on_goal 2=> exact fun _ _ => False
   tcontradiction
@@ -168,10 +178,12 @@ example : (⊥) |-tl- (a ↝ b) := by
 -- With `@`, implicit arguments such as the state type are supplied positionally.
 example : (⊥) |-tl- (a ↝ b) := by
   tstart h
-  tapply' @wf1 _ a b
+  tapply' @rule _ a b
   on_goal 2=> exact fun _ _ => False
   on_goal 2=> exact fun _ _ => False
   tcontradiction
+
+end
 
 section UnificationTest
 

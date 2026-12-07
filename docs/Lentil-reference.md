@@ -75,8 +75,6 @@ import Lentil
   - [Finite-window tactic](#finite-window-tactic)
     - [`tfinite_window`](#tfinite_window)
   - [Helpers outside proof mode](#helpers-outside-proof-mode)
-  - [Leads-to rules](#leads-to-rules)
-    - [Leads-to from fairness](#leads-to-from-fairness)
   - [Common proof recipes](#common-proof-recipes)
     - [Prove from an assumption](#prove-from-an-assumption)
     - [Prove a conjunction](#prove-a-conjunction)
@@ -212,8 +210,7 @@ formula that reads only the current and the next state, an *action formula*:
   when the structured formula passes the same window check. It keeps the
   explicit `action_of_pred` when the check fails or when only `Lentil.Basic` is imported.
 
-Rules such as `wf1_original` may produce obligations that mention
-`⟨ action_of_pred f ⟩` and `Enabled (action_of_pred f)`. In proof mode,
+Action-formula goals may mention `⟨ action_of_pred f ⟩` and `Enabled (action_of_pred f)`. In proof mode,
 [`tsimp_action_of_pred`](#tsimp_action_of_pred) removes `action_of_pred` from them:
 
 - `⟨ action_of_pred (⟨ a ⟩ ∨ ⟨ b ⟩) ⟩` becomes `⟨ a ⟩ ∨ ⟨ b ⟩`. The same works
@@ -223,17 +220,6 @@ Rules such as `wf1_original` may produce obligations that mention
   a leading guard `⌜ g ⌝ ∧` or `⌞ P ⌟ ∧`.
 - Any other formula that reads at most two states, such as
   `◯ (⌜ g ⌝ ∧ ⌜ h ⌝)`, is also turned back.
-
-```lean
-trevert hnext hfair    -- hfair : 𝒲ℱ (a ∨ b)
-tapply wf1_original'
-tsplit_ands
-all_goals tsimp_action_of_pred
-```
-
-`wf1_original'` is `wf1_original` with a curried conclusion.
-`sf1_original'` is the same for `sf1_original`.
-See [Leads-to from fairness](#leads-to-from-fairness).
 
 Outside proof mode, use the simp set `action_of_pred_simp` for the first two
 kinds. It also distributes `Lentil.enabled (action_of_pred f) s` on a single
@@ -725,7 +711,6 @@ Examples:
 ```lean
 tapply' lem (p ∧ q)
 tapply' lem (p ∧ q) ⟨hp, hq⟩
-tapply' @wf1 _ a b
 ```
 
 ### `tmap`
@@ -1006,49 +991,6 @@ take over.
 | `tunfold_simp'` | `tunfold_simp`, then also `[execsimp]` |
 | `tnontemporal_simp` | `simp` with the `[tl_nontemporal_def]` set: unfold only the non-temporal definitions, leaving `□`, `◇`, `◯`, and `𝑈` folded |
 
-## Leads-to rules
-
-Use `trewrite [← rule]` with these `=tl=` equations to rewrite a goal, or add `at h` to rewrite a hypothesis. [Rule definitions](../Lentil/Rules/LeadsTo.lean)
-
-| Goal | Rewrite rule | Goal after rewriting |
-|---|---|---|
-| `(p ∨ q) ↝ r` | `leads_to_or_lhs` | `(p ↝ r) ∧ (q ↝ r)` |
-| `(∃ x, f x) ↝ q` | `leads_to_exists_lhs` | `∀ x, f x ↝ q` |
-| `(⌞φ⌟ ∧ p) ↝ q` | `leads_to_pure_and_lhs` | `⌞φ⌟ → (p ↝ q)` |
-
-After the existential rewrite, `tintro x` leaves `f x ↝ q`. After the pure-guard rewrite,
-`tintro hφ` gives a Lean hypothesis `hφ : φ` and leaves `p ↝ q`.
-
-| Goal | Temporal hypotheses, in argument order | Application |
-|---|---|---|
-| `p ↝ p` | — | `tapply leads_to_refl` |
-| `p ↝ q` | `p ⇒ q` | `tapply leads_to_of_always_implies h` |
-| `p ↝ r` | `p ↝ q`, `q ↝ r` | `tapply leads_to_trans h₁ h₂` |
-| `p' ↝ q'` | `p' ⇒ p`, `q ⇒ q'`, `p ↝ q` | `tapply leads_to_conseq hl hr h` |
-| `p' ↝ q` | `p' ⇒ p`, `p ↝ q` | `tapply leads_to_conseq_lhs hl h` |
-| `p ↝ q'` | `q ⇒ q'`, `p ↝ q` | `tapply leads_to_conseq_rhs hr h` |
-| `p ↝ q` | `□ inv`, `(p ∧ inv) ↝ q` | `tapply leads_to_strengthen_lhs hinv h` |
-| `(p ∨ q) ↝ r` | `p ↝ r`, `q ↝ r` | `tapply leads_to_or_lhs' hp hq` |
-| `(∃ x, f x) ↝ q` | `∀ x, f x ↝ q` | `tapply leads_to_exists_lhs' h` |
-
-`leads_to_lattice` proves `∀ c, F c ↝ G` when each stage leads to `G` or to a smaller stage
-of a well-founded relation. If some stage holds and every stage leads to a smaller one,
-`leads_to_no_infinite_descent` gives `⊥`. Use `leads_to_combine` on raw sequents to combine
-two leads-to conclusions when both destinations persist under the shared invariant.
-
-### Leads-to from fairness
-
-For a goal `p ↝ q` with `hnext : □ ⟨next⟩` and `hfair : 𝒲ℱ a`, use the weak fairness rule. [WF rules](../Lentil/Rules/WF.lean)
-
-```lean
-trevert hnext hfair
-tapply wf1_original'
-tsplit_ands
-```
-
-The three goals are `p ∧ ⟨next⟩ ⇒ ◯ (p ∨ q)`, `p ∧ ⟨next⟩ ∧ ⟨a⟩ ⇒ ◯ q`, and `p ⇒ Enabled a`.
-For `hfair : 𝒮ℱ a`, use `sf1_original'` in the same proof. Its third goal is `□ p ⇒ ◇ Enabled a`. [SF rules](../Lentil/Rules/SF.lean)
-
 ## Common proof recipes
 
 ### Prove from an assumption
@@ -1087,9 +1029,8 @@ example : (p) |-tl- (q → p) := by
 
 ### Prove and use a biconditional
 
-`tconstructor` turns a biconditional goal into its two directions; a
-biconditional hypothesis is used with `Lentil.tl_iff_mp` / `Lentil.tl_iff_mpr`,
-or split with `trcases`.
+`tconstructor` turns a biconditional goal into its two directions.
+Use `trcases` to split a biconditional hypothesis into its two implications.
 
 ```lean
 example : (p ∧ q) |-tl- (p ↔ q) := by
@@ -1098,9 +1039,10 @@ example : (p ∧ q) |-tl- (p ↔ q) := by
   · tintro hp' ; tassumption
   · tintro hq' ; tassumption
 
-example : ((p ↔ q) ∧ p) |-tl- (q) := by
-  tstart h hp
-  tapply Lentil.tl_iff_mp h hp
+example : ((p ↔ q) ∧ q) |-tl- (p) := by
+  tstart h hq
+  trcases h with ⟨hpq, hqp⟩
+  tapply hqp hq
 ```
 
 ### Destructure an introduced conjunction

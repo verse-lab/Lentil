@@ -33,7 +33,7 @@ example (P : σ → Prop) : (□ ⌜ P ⌝) |-tl- (⌜ P ⌝) := by
 example (P : σ → Prop) : (⌜ P ⌝) |-tl- (◯ ⌜ P ⌝ → ◇ ⌜ P ⌝) := by
   tcoalesce_to_ptl
   guard_target =ₛ ((ptlAtom) |-tl- (◯ ptlAtom → ◇ ptlAtom))
-  tstart hP ; tapply' later_weaken_to_eventually
+  exact fun _ _ _ h => ⟨1, h⟩
 
 example (P Q : σ → Prop) : (⌜ P ⌝ 𝑈 ⌜ Q ⌝) |-tl- (⌜ P ⌝ 𝑈 ⌜ Q ⌝) := by
   tcoalesce_to_ptl
@@ -45,7 +45,7 @@ example (P Q : σ → Prop) : (⌜ P ⌝ ↔ □ ⌜ Q ⌝) |-tl- (□ ⌜ Q ⌝
   tcoalesce_to_ptl
   rename_i p
   guard_target =ₛ ((p ↔ □ ptlAtom) |-tl- (□ ptlAtom ↔ p))
-  tstart h ; tapply Lentil.tl_iff_symm h
+  exact fun _ _ h => h.symm
 
 example {α : Type v} (P : α → σ → Prop) :
     (∀ x, ⌜ P x ⌝) |-tl- (∀ x, ⌜ P x ⌝) := by

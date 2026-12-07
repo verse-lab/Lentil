@@ -112,9 +112,11 @@ example (lem : ∀ {p : pred σ} (q : pred σ), (p) |-tl- (q → p)) :
   tapply h
 
 -- Missing trailing theorem arguments are inserted as ordinary Lean holes.
-example : (⊥) |-tl- (a ↝ b) := by
+example (rule : ∀ {τ : Type u} {p q : pred τ} (next a : action τ),
+    ((⟨next⟩ ∧ ⟨a⟩) ∧ (p ↝ q)) |-tl- (p ↝ q)) :
+    (⊥) |-tl- (a ↝ b) := by
   tstart h
-  thave' hw := @wf1 _ a b
+  thave' hw := @rule _ a b
   on_goal 2=> exact fun _ _ => False
   on_goal 2=> exact fun _ _ => False
   tapply hw
@@ -127,10 +129,11 @@ example : (□ a) |-tl- (a) := by
   tapply ha
 
 -- Intermediate formulas are inferred from the temporal theorem arguments.
-example (hab : |-tl- (a ↝ b)) (hbc : |-tl- (b ↝ c)) :
+example (trans : ∀ {p q r : pred σ}, |-tl- ((p ↝ q) → (q ↝ r) → (p ↝ r)))
+    (hab : |-tl- (a ↝ b)) (hbc : |-tl- (b ↝ c)) :
     (⊤) |-tl- (a ↝ c) := by
   tstart
-  thave hac := leads_to_trans hab hbc
+  thave hac := trans hab hbc
   tapply hac
 
 -- Add a residual implication from a `pred_implies` theorem.
@@ -304,13 +307,18 @@ example (lem1 : |-tl- (a ∨ b)) (lem2 : |-tl- (a → c)) :
   tspecialize h lem1
   tapply h lem2 hbc
 
+#tl_lift LentilLib.Nat.find_min => Lentil.ProofMode.Test.Have.findMin by {
+  intro σ p n e i
+  apply LentilLib.Nat.find_min (p := fun n => p n e i)
+}
+
 example (q : (i : Nat) → i < n → pred σ) :
     (∃ j : Nat, ∃ hltj, (q j hltj)) |-tl- (⊤) := by
   -- intro p
   tstart h
   trcases h with ⟨j, h⟩
   -- NOTE: If we do not specify `p` here, unification will unfold related definitions
-  thave := (Lentil.find_min (p := fun j_ => [tlfml| ∃ hltj, (q j_ hltj)]) j) h
+  thave := (findMin (p := fun j_ => [tlfml| ∃ hltj, (q j_ hltj)]) j) h
   tobtain ⟨j, hle, ⟨hltj, htmp⟩, hmin⟩ := this
   tprove_pure
   trivial

@@ -12,9 +12,6 @@ example : forall a b : Nat, a + b = b + a := Nat.add_comm
 example : exists (a b : Nat), a + b = 1 := ⟨0, 1, rfl⟩
 example : ∀ n > 0, n ≠ 0 := fun _ h => Nat.ne_of_gt h
 
-open scoped Lentil in
-example (p : Lentil.pred Bool) : [tlfml| 𝒞 p] = Lentil.safetyClosure p := rfl
-
 namespace Lentil.Test.Notation
 
 open Lentil
@@ -164,14 +161,5 @@ example : [tlfml| p ↔ q] = Lentil.tl_iff p q := rfl
 -- Weakening the term fallback should not make a following sequent prefix become a Lean argument.
 example : (□ p |-tl- (q)) = ((□ p) |-tl- (q)) := rfl
 example : (|-tl- (p → q)) = Lentil.valid [tlfml| p → q] := rfl
-
--- Brackets delimit the temporal connectives from the surrounding Lean proposition.
-example : (IsSafety[□ (p ∧ q)] ∧ IsLiveness[◇ p]) =
-    (IsSafety (always (tl_and p q)) ∧ IsLiveness (eventually p)) := rfl
-
--- Quantifier commas can appear in either argument of MachineClosed.
-example : MachineClosed[∀ n, □ (P n), ∃ n, ◇ ⟨A n⟩] =
-    MachineClosed (tl_forall fun n => always (P n))
-      (tl_exists fun n => eventually (action_pred (A n))) := rfl
 
 end Lentil.Test.Notation
